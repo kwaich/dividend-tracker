@@ -5,6 +5,7 @@ import {
   Badge,
   Button,
   Checkbox,
+  CurrencyInput,
   DataGrid,
   FacetedFilter,
   FacetedSearchInput,
@@ -36,6 +37,7 @@ import {
   useBalancePrivacy,
   useDataGrid,
   useIsMobile,
+  worldCurrencies,
 } from "@wealthfolio/ui";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef, Row } from "@tanstack/react-table";
@@ -67,6 +69,11 @@ import {
 import { loadMatchWindowDays, saveMatchWindowDays } from "../lib/is-duplicate";
 import { MatchWindowInput } from "./match-window-input";
 import { WithholdingRateInput } from "./withholding-rate-input";
+
+const payoutCurrencies = worldCurrencies.map(({ value }) => ({
+  label: value,
+  value,
+}));
 
 function DateRangePicker({
   dateRange,
@@ -586,9 +593,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
         header: "Currency",
         size: 90,
         enableSorting: false,
-        cell: ({ row }) => (
-          <span className="text-sm">{row.original.currency}</span>
-        ),
+        meta: { cell: { variant: "select", options: payoutCurrencies } },
       },
       {
         accessorKey: "accountId",
@@ -755,6 +760,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
     setEditRow(item);
     setEditLocal({
       accountId: item.accountId,
+      currency: item.currency,
       amount: item.amount,
       payDate: item.payDate,
       taxOverride: item.taxOverride,
@@ -1191,7 +1197,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
           >
             <SheetContent
               side="bottom"
-              className="rounded-t-4xl mx-1 flex flex-col"
+              className="rounded-t-4xl mx-1 flex max-h-[90dvh] flex-col overflow-y-auto"
             >
               <SheetHeader className="text-left">
                 <SheetTitle>{editRow?.symbol} — Edit</SheetTitle>
@@ -1218,7 +1224,19 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                   </Select>
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Amount ({editRow?.currency})</Label>
+                  <Label htmlFor="payout-currency">Payout currency</Label>
+                  <CurrencyInput
+                    id="payout-currency"
+                    value={editLocal.currency}
+                    onChange={(currency) =>
+                      setEditLocal((prev) => ({ ...prev, currency }))
+                    }
+                    valueDisplay="code"
+                    allowCustom={false}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label>Amount ({editLocal.currency})</Label>
                   <Input
                     type="number"
                     step="0.0001"
@@ -1233,7 +1251,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Tax ({editRow?.currency})</Label>
+                  <Label>Tax ({editLocal.currency})</Label>
                   <Input
                     type="number"
                     min={0}

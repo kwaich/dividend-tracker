@@ -84,6 +84,21 @@ describe("useLocalDividendData", () => {
     expect(result.current.localData[0].amount).toBe(99);
   });
 
+  it("keeps the selected payout currency when clearing a grid cell", () => {
+    const suggestion = row("n1", "2024-03-01");
+    const { result } = renderHook(() => useLocalDividendData([suggestion], []));
+    act(() =>
+      result.current.onDataChange([{ ...suggestion, currency: "EUR" }]),
+    );
+    act(() =>
+      result.current.onDataChange([{ ...suggestion, currency: "", amount: 3 }]),
+    );
+    expect(result.current.localData[0]).toMatchObject({
+      currency: "EUR",
+      amount: 3,
+    });
+  });
+
   it("preserves a tax edit on a new row across re-renders that don't change ids", () => {
     const newRows = [row("n1", "2024-03-01", "new", { amount: 100 })];
     const existing: DividendRow[] = [];

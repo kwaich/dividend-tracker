@@ -5,6 +5,7 @@ import type { AddonContext } from "@wealthfolio/addon-sdk";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MARKET_DIVIDENDS_QUERY_KEY } from "./use-market-dividends";
+import { useLocalDividendData } from "./use-local-dividend-data";
 import { useSaveDividends } from "./use-save-dividends";
 import type { DividendRow } from "../types";
 
@@ -113,6 +114,46 @@ describe("useSaveDividends", () => {
     });
     // The API-proxy path only reaches the host cache in the sandbox.
     expect(invalidateQueries).not.toHaveBeenCalled();
+  });
+
+  it("edits only the suggested payout currency and keeps the original asset and amounts", async () => {
+    const { ctx, saveMany } = makeCtx();
+    saveMany.mockResolvedValue({ created: [{ id: "ok" }], errors: [] });
+    const suggested = makeRow({ currency: "ARS", amount: 12, tax: 2 });
+    const recorded = makeRow({
+      id: "old",
+      status: "existing",
+      currency: "ARS",
+    });
+    const { result } = renderHook(
+      () => ({
+        ...useLocalDividendData([suggested], [recorded]),
+        ...useSaveDividends(ctx),
+      }),
+      { wrapper: makeWrapper().wrapper },
+    );
+
+    act(() => {
+      result.current.onDataChange(
+        result.current.localData.map((row) => ({ ...row, currency: "USD" })),
+      );
+    });
+    expect(result.current.localData.find((row) => row.id === "old")).toEqual(
+      recorded,
+    );
+    await act(async () => {
+      await result.current.save(result.current.localData);
+    });
+
+    const arg = saveMany.mock.calls[0][0] as SaveManyArg;
+    expect(arg.creates).toHaveLength(1);
+    expect(arg.creates?.[0]).toMatchObject({
+      asset: { id: suggested.assetId },
+      accountId: suggested.accountId,
+      currency: "USD",
+      amount: 12,
+      tax: 2,
+    });
   });
 
   it("includes tax in the create payload when set", async () => {

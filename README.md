@@ -23,6 +23,9 @@ commands run standalone after a `pnpm install`.
   at each ex-date (not your current holdings)
 - Surfaces missing dividends as pre-checked suggestions you can review and
   bulk-add
+- Set the payout currency on a new suggestion when it differs from the
+  security's quote currency. Changing currency leaves the numbers unchanged.
+  Check the amount and tax against your broker statement before saving.
 - Optional withholding rate (%) pre-fills each new row's tax; the last-used
   rate is remembered
 

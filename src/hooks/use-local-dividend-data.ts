@@ -27,10 +27,16 @@ export function useLocalDividendData(
 
   const onDataChange = useCallback((nextData: DividendRow[]) => {
     const origById = new Map(mergedRowsRef.current.map((r) => [r.id, r]));
-    setLocalData(
-      nextData.map((row) =>
-        row.status === "existing" ? (origById.get(row.id) ?? row) : row,
-      ),
+    setLocalData((previous) =>
+      nextData.map((row) => {
+        if (row.status === "existing") return origById.get(row.id) ?? row;
+        // Delete and blank clipboard cells can clear even a required select.
+        if (!row.currency) {
+          const prior = previous.find((r) => r.id === row.id);
+          if (prior) return { ...row, currency: prior.currency };
+        }
+        return row;
+      }),
     );
   }, []);
 
