@@ -17,8 +17,9 @@ commands run standalone after a `pnpm install`.
   providers
 - Compares against your existing DIVIDEND activities
 - **Only suggests dividends you were eligible for** — uses your
-  BUY/SELL/SPLIT/TRANSFER history to compute the exact share count at each
-  ex-date, skipping dividends from before you owned the stock
+  BUY/SELL/SPLIT/TRANSFER history to compute the position immediately before
+  each ex-date. Shares sold on the ex-date qualify. Shares bought that day
+  qualify for later dividends.
 - Calculates the correct dividend amount based on your historical position size
   at each ex-date (not your current holdings)
 - Surfaces missing dividends as pre-checked suggestions you can review and

@@ -114,6 +114,7 @@ describe("buildQuantityTimeline", () => {
       { date: "2025-01-01", quantity: 10 },
       { date: "2025-06-15", quantity: 40 },
     ]);
+    expect(getQuantityAtDate(timeline, "2025-06-16")).toBe(40);
   });
 
   it("handles TRANSFER_IN and TRANSFER_OUT", () => {
@@ -241,8 +242,22 @@ describe("getQuantityAtDate", () => {
     expect(getQuantityAtDate(timeline, "2024-12-31")).toBe(0);
   });
 
-  it("returns quantity on the exact checkpoint date", () => {
-    expect(getQuantityAtDate(timeline, "2025-01-15")).toBe(10);
+  it("excludes shares first bought on the ex-date", () => {
+    expect(getQuantityAtDate(timeline, "2025-01-15")).toBe(0);
+  });
+
+  it("counts shares sold on the ex-date", () => {
+    expect(getQuantityAtDate(timeline, "2025-06-01")).toBe(15);
+  });
+
+  it("applies all ex-date trades to later dividends only", () => {
+    const trades = [
+      { date: "2025-01-14", quantity: 10 },
+      { date: "2025-01-15", quantity: 0 }, // Sell all
+      { date: "2025-01-15", quantity: 3 }, // Buy back 3
+    ];
+    expect(getQuantityAtDate(trades, "2025-01-15")).toBe(10);
+    expect(getQuantityAtDate(trades, "2025-01-16")).toBe(3);
   });
 
   it("returns most recent quantity between checkpoints", () => {
