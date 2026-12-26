@@ -628,14 +628,13 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
         meta: {
           cell: {
             variant: "select" as const,
-            options: ((rowData: unknown) => {
+            options: (rowData: unknown) => {
               const r = rowData as DividendRow;
               return r.availableAccountIds.map((aid) => ({
                 value: aid,
                 label: accountNameMap.get(aid) ?? aid,
               }));
-              // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            }) as any,
+            },
           },
         },
       },
@@ -676,8 +675,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
       );
     },
     onDataChange: handleDataChange,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    meta: { getCellState } as any,
+    meta: { getCellState },
     initialState: {
       sorting: [{ id: "date", desc: true }],
     },

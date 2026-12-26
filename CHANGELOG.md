@@ -42,6 +42,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   exclude nested `dist/*.zip`), and remove stale monorepo paths from
   `tsconfig.json`.
 - Update `AGENTS.md` addon lifecycle docs and `README.md` toolbar wording.
+- Promote `react-hooks/rules-of-hooks` and `@tanstack/query/exhaustive-deps` to
+  `error`, enforce `--max-warnings 0` in `pnpm lint`, and clear the remaining
+  warnings (removing obsolete `as any` casts in `suggestions.tsx` and using
+  `vi.fn()` stubs in `test-setup.ts`).
 
 ## [1.5.0] - 2026-12-26
 
