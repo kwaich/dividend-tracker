@@ -1,14 +1,11 @@
-// @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
 import { WithholdingRateInput } from "./withholding-rate-input";
 
 vi.mock(
   "@wealthfolio/ui",
   async () => import("../test-utils/mock-wealthfolio-ui"),
 );
-
-afterEach(() => cleanup());
 
 describe("WithholdingRateInput", () => {
   it("commits a valid in-range rate", () => {
@@ -69,5 +66,17 @@ describe("WithholdingRateInput", () => {
     fireEvent.blur(input);
 
     expect(input.value).toBe("15");
+  });
+
+  it("clears rejected text on blur when ratePct is undefined", () => {
+    render(
+      <WithholdingRateInput id="r" ratePct={undefined} onCommit={vi.fn()} />,
+    );
+
+    const input = screen.getByRole<HTMLInputElement>("spinbutton");
+    fireEvent.change(input, { target: { value: "200" } });
+    fireEvent.blur(input);
+
+    expect(input.value).toBe("");
   });
 });

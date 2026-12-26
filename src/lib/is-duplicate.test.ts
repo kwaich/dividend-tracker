@@ -1,5 +1,5 @@
 import type { ActivityDetails } from "@wealthfolio/addon-sdk";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   isDuplicate,
   loadMatchWindowDays,
@@ -305,6 +305,7 @@ describe("isDuplicate windowDays option", () => {
 
 describe("match window persistence", () => {
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -330,5 +331,17 @@ describe("match window persistence", () => {
     expect(sanitizeWindowDays(32)).toBeUndefined();
     expect(sanitizeWindowDays(-1)).toBeUndefined();
     expect(sanitizeWindowDays(2.5)).toBeUndefined();
+  });
+
+  it("defaults to 3 and ignores save errors when localStorage throws", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+
+    expect(loadMatchWindowDays()).toBe(3);
+    expect(() => saveMatchWindowDays(7)).not.toThrow();
   });
 });

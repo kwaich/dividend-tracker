@@ -24,4 +24,13 @@ describe("payoutCurrencyOptions", () => {
       ]);
     },
   );
+
+  it.each([
+    null,
+    {},
+    { status: "existing" },
+    { status: "existing", currency: 123 },
+  ])("returns empty options for invalid row %j", (row) => {
+    expect(payoutCurrencyOptions(row)).toEqual([]);
+  });
 });

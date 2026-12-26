@@ -1,16 +1,13 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { renderHook, cleanup, waitFor } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import {
   QueryKeys,
   type AddonContext,
   type Asset,
 } from "@wealthfolio/addon-sdk";
 import { createElement, type ReactNode } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { useAssetProfiles } from "./use-asset-profiles";
-
-afterEach(() => cleanup());
 
 function makeWrapper() {
   const client = new QueryClient({

@@ -1,9 +1,10 @@
-// @vitest-environment jsdom
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
-import type { AddonContext, DividendEvent } from "@wealthfolio/addon-sdk";
-import { createElement, type ReactNode } from "react";
+import { renderHook, waitFor } from "@testing-library/react";
+import type { DividendEvent } from "@wealthfolio/addon-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createMockContext,
+  createQueryWrapper,
+} from "../test-utils/test-helpers";
 import type { DividendRequest } from "../types";
 import {
   MARKET_DIVIDENDS_QUERY_KEY,
@@ -12,30 +13,18 @@ import {
 
 function makeCtx() {
   const fetchDividends = vi.fn();
-  const ctx = {
-    api: { market: { fetchDividends } },
-  } as unknown as AddonContext;
+  const ctx = createMockContext({ market: { fetchDividends } });
   return { ctx, fetchDividends };
 }
 
-function makeWrapper() {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  const wrapper = ({ children }: { children: ReactNode }) =>
-    createElement(QueryClientProvider, { client }, children);
-  return { client, wrapper };
-}
-
 afterEach(() => {
-  cleanup();
   vi.clearAllMocks();
 });
 
 describe("useMarketDividends", () => {
   it("returns empty data Map and allLoaded:true when requests is empty", () => {
     const { ctx } = makeCtx();
-    const { wrapper } = makeWrapper();
+    const { wrapper } = createQueryWrapper();
     const { result } = renderHook(
       () => useMarketDividends(ctx, new Map(), true),
       { wrapper },
@@ -50,7 +39,7 @@ describe("useMarketDividends", () => {
     const divs: DividendEvent[] = [{ amount: 1.5, date: 1700000000 }];
     const { ctx, fetchDividends } = makeCtx();
     fetchDividends.mockResolvedValue(divs);
-    const { wrapper } = makeWrapper();
+    const { wrapper } = createQueryWrapper();
 
     const requests = new Map<string, DividendRequest>([
       ["asset-aapl", { symbol: "AAPL" }],
@@ -71,7 +60,7 @@ describe("useMarketDividends", () => {
   it("passes symbol and provider-neutral options to fetchDividends", async () => {
     const { ctx, fetchDividends } = makeCtx();
     fetchDividends.mockResolvedValue([]);
-    const { wrapper } = makeWrapper();
+    const { wrapper } = createQueryWrapper();
 
     const options = {
       exchangeMic: "XTSE",
@@ -98,7 +87,7 @@ describe("useMarketDividends", () => {
     const err = new Error("network failure");
     const { ctx, fetchDividends } = makeCtx();
     fetchDividends.mockRejectedValue(err);
-    const { wrapper } = makeWrapper();
+    const { wrapper } = createQueryWrapper();
 
     const requests = new Map<string, DividendRequest>([
       ["asset-fail", { symbol: "FAIL" }],
@@ -126,7 +115,7 @@ describe("useMarketDividends", () => {
     ];
     const { ctx, fetchDividends } = makeCtx();
     fetchDividends.mockResolvedValue(initial);
-    const { client, wrapper } = makeWrapper();
+    const { client, wrapper } = createQueryWrapper();
 
     const requests = new Map<string, DividendRequest>([
       ["asset-aapl", { symbol: "AAPL" }],
@@ -151,7 +140,7 @@ describe("useMarketDividends", () => {
 
   it("does not fire queries when enabled is false", () => {
     const { ctx, fetchDividends } = makeCtx();
-    const { wrapper } = makeWrapper();
+    const { wrapper } = createQueryWrapper();
 
     const requests = new Map<string, DividendRequest>([
       ["asset-aapl", { symbol: "AAPL" }],

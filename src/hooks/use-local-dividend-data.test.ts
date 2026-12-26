@@ -1,10 +1,7 @@
-// @vitest-environment jsdom
-import { act, cleanup, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
 import { useLocalDividendData } from "./use-local-dividend-data";
 import type { DividendRow } from "../types";
-
-afterEach(() => cleanup());
 
 function row(
   id: string,
@@ -215,5 +212,23 @@ describe("useLocalDividendData", () => {
     rerender({ existing: [row("e1", "2024-04-01", "existing")] });
 
     expect(result.current.localData.map((r) => r.id)).toEqual(["e1", "n1"]);
+  });
+
+  it("supports setLocalData with a direct array and functional updater", () => {
+    const initialNew = [row("n1", "2024-03-01", "new", { amount: 10 })];
+    const { result } = renderHook(() => useLocalDividendData(initialNew, []));
+
+    act(() => {
+      result.current.setLocalData((prev) =>
+        prev.map((r) => (r.id === "n1" ? { ...r, amount: 25 } : r)),
+      );
+    });
+    expect(result.current.localData[0].amount).toBe(25);
+
+    const replacement = [row("n2", "2024-04-01", "new", { amount: 50 })];
+    act(() => {
+      result.current.setLocalData(replacement);
+    });
+    expect(result.current.localData).toEqual(replacement);
   });
 });

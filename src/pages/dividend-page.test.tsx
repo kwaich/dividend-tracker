@@ -1,8 +1,7 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import type { AddonContext } from "@wealthfolio/addon-sdk";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import DividendPage from "./dividend-page";
 
 vi.mock(
@@ -12,8 +11,6 @@ vi.mock(
 vi.mock("../components/suggestions", () => ({
   default: () => <div>DividendSuggestions</div>,
 }));
-
-afterEach(() => cleanup());
 
 function makeCtx(): AddonContext {
   return {
