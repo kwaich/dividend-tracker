@@ -54,7 +54,8 @@ export function buildQuantityTimeline(
 }
 
 /**
- * Returns the quantity held at (just before) a given date from the timeline.
+ * Returns the quantity held immediately before the ex-dividend date.
+ * Shares sold on the ex-date still qualify, and shares bought that day don't.
  * If no activity exists before the date, returns 0.
  */
 export function getQuantityAtDate(
@@ -63,14 +64,14 @@ export function getQuantityAtDate(
 ): number {
   if (timeline.length === 0) return 0;
 
-  // Binary search for the last checkpoint at or before targetDate
+  // Binary search for the last checkpoint strictly before targetDate
   let lo = 0;
   let hi = timeline.length - 1;
   let result = -1;
 
   while (lo <= hi) {
     const mid = (lo + hi) >>> 1;
-    if (timeline[mid].date <= targetDate) {
+    if (timeline[mid].date < targetDate) {
       result = mid;
       lo = mid + 1;
     } else {
