@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-26
+
+### Added
+
+- Configurable payout currency for new dividend suggestions in both the desktop
+  grid and mobile editor. The security's quote currency remains the default,
+  and changing currency leaves the amount and tax numbers unchanged so they can
+  be entered directly from a broker statement (#14).
+
+### Fixed
+
+- Dividend eligibility now uses the share count held before the ex-dividend
+  date rather than including trades executed on the ex-date itself (#13).
+
 ## [1.4.0] - 2026-10-22
 
 ### Changed
