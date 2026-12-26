@@ -37,7 +37,6 @@ import {
   useBalancePrivacy,
   useDataGrid,
   useIsMobile,
-  worldCurrencies,
 } from "@wealthfolio/ui";
 import { useIsFetching, useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef, Row } from "@tanstack/react-table";
@@ -67,13 +66,9 @@ import {
   saveWithholdingRate,
 } from "../lib/withholding";
 import { loadMatchWindowDays, saveMatchWindowDays } from "../lib/is-duplicate";
+import { payoutCurrencyOptions } from "../lib/payout-currencies";
 import { MatchWindowInput } from "./match-window-input";
 import { WithholdingRateInput } from "./withholding-rate-input";
-
-const payoutCurrencies = worldCurrencies.map(({ value }) => ({
-  label: value,
-  value,
-}));
 
 function DateRangePicker({
   dateRange,
@@ -593,7 +588,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
         header: "Currency",
         size: 90,
         enableSorting: false,
-        meta: { cell: { variant: "select", options: payoutCurrencies } },
+        meta: { cell: { variant: "select", options: payoutCurrencyOptions } },
       },
       {
         accessorKey: "accountId",
@@ -1228,9 +1223,10 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                   <CurrencyInput
                     id="payout-currency"
                     value={editLocal.currency}
-                    onChange={(currency) =>
-                      setEditLocal((prev) => ({ ...prev, currency }))
-                    }
+                    onChange={(currency) => {
+                      if (currency)
+                        setEditLocal((prev) => ({ ...prev, currency }));
+                    }}
                     valueDisplay="code"
                     allowCustom={false}
                   />
