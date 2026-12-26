@@ -7,6 +7,46 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-26
+
+### Fixed
+
+- Parse `ex-date:YYYY-MM-DD` comments as UTC midnight in duplicate detection so
+  window boundaries match UTC market dividend timestamps across timezones.
+- Paginate position-activity queries in 1,000-row pages instead of truncating at
+  5,000 rows, and guard pagination loops when `res.meta` is absent.
+- Validate dividend amounts (finite and > 0) before saving, fall back from an
+  empty `payDate` string to the ex-date, and invalidate using
+  `QueryKeys.ACTIVITIES`.
+- Memoize account holdings with `useQueries` `combine` and fix stale fallback
+  symbols on profile refetch in `useExistingDividends`.
+- Scope `useIsFetching` to this addon's query keys so unrelated host background
+  fetches don't stall refresh toasts, spin the refresh icon, or trigger
+  duplicate completion logs.
+- Keep `localData` and `dataKey` synchronized in `useLocalDividendData`, refresh
+  updated existing rows in place while preserving unsaved new-row edits, and
+  re-sort when an existing row's date changes.
+- Recreate the React root in `addon.tsx` if the host passes a new `routeRoot`
+  container element.
+- Keep `Match days`, `Withholding %`, and `Refresh` accessible when no dividends
+  are found; highlight active date presets by calendar day on both desktop and
+  mobile; validate mobile edit amounts; use semantic buttons and `aria-label`s
+  for refresh, row edit, and mobile filter options.
+- Disambiguate duplicate ticker symbols in the fetch-error banner using exchange
+  MIC (or asset ID).
+
+### Changed
+
+- Remove unused `settings.get` permission from `manifest.json`.
+- Remove nonexistent `assets/` directory from the `package` zip script (and
+  exclude nested `dist/*.zip`), and remove stale monorepo paths from
+  `tsconfig.json`.
+- Update `AGENTS.md` addon lifecycle docs and `README.md` toolbar wording.
+- Promote `react-hooks/rules-of-hooks` and `@tanstack/query/exhaustive-deps` to
+  `error`, enforce `--max-warnings 0` in `pnpm lint`, and clear the remaining
+  warnings (removing obsolete `as any` casts in `suggestions.tsx` and using
+  `vi.fn()` stubs in `test-setup.ts`).
+
 ## [1.5.0] - 2026-12-26
 
 ### Added

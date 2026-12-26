@@ -1,7 +1,7 @@
 {
   "id": "dividend-tracker-addon",
   "name": "Dividends Importer",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Find and add missing dividend activities by fetching historical market data",
   "author": "kwaich",
   "main": "dist/addon.js",
@@ -52,11 +52,6 @@
         { "name": "getProfile", "isDeclared": true, "isDetected": false }
       ],
       "purpose": "Read asset profiles to pass symbol, exchange, and currency context to market data providers"
-    },
-    {
-      "category": "settings",
-      "functions": [{ "name": "get", "isDeclared": true, "isDetected": false }],
-      "purpose": "Get base currency"
     },
     {
       "category": "query",

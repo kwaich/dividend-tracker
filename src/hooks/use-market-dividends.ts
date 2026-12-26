@@ -5,8 +5,10 @@ import type { DividendRequest } from "../types";
 
 export const MARKET_DIVIDENDS_QUERY_KEY = "market-dividends";
 
-interface MarketDividendError {
+export interface MarketDividendError {
   symbol: string;
+  assetId?: string;
+  exchangeMic?: string;
   error: Error;
 }
 
@@ -47,10 +49,21 @@ export function useMarketDividends(
           entries.map(([assetId], i) => [assetId, results[i]?.data ?? []]),
         ),
         allLoaded: results.length === 0 || results.every((q) => !q.isLoading),
-        errors: entries.flatMap(([, request], i): MarketDividendError[] => {
-          const error = results[i]?.error;
-          return error ? [{ symbol: request.symbol, error }] : [];
-        }),
+        errors: entries.flatMap(
+          ([assetId, request], i): MarketDividendError[] => {
+            const error = results[i]?.error;
+            return error
+              ? [
+                  {
+                    symbol: request.symbol,
+                    assetId,
+                    exchangeMic: request.options?.exchangeMic,
+                    error,
+                  },
+                ]
+              : [];
+          },
+        ),
       }),
       [entries],
     ),

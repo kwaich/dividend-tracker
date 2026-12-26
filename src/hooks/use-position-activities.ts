@@ -21,14 +21,30 @@ export function usePositionActivities(
           return {
             queryKey: [POSITION_ACTIVITIES_QUERY_KEY, symbol],
             queryFn: async () => {
-              const res = await ctx.api.activities.search(
-                0,
-                5000,
-                { activityTypes: POSITION_ACTIVITY_TYPES, symbol: assetId },
-                "",
-                { id: "date", desc: false },
-              );
-              return res.data;
+              const pageSize = 1000;
+              let page = 0;
+              const allData: ActivityDetails[] = [];
+
+              while (true) {
+                const res = await ctx.api.activities.search(
+                  page,
+                  pageSize,
+                  { activityTypes: POSITION_ACTIVITY_TYPES, symbol: assetId },
+                  "",
+                  { id: "date", desc: false },
+                );
+                allData.push(...res.data);
+                if (
+                  res.data.length === 0 ||
+                  (res.meta != null && allData.length >= res.meta.totalRowCount)
+                ) {
+                  break;
+                }
+                if (res.meta == null && res.data.length < pageSize) break;
+                page++;
+              }
+
+              return allData;
             },
             staleTime: 5 * 60 * 1000,
           };

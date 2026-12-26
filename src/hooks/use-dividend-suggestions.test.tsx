@@ -60,6 +60,7 @@ vi.mock("./use-market-dividends", () => ({
 }));
 
 vi.mock("./use-position-activities", () => ({
+  POSITION_ACTIVITIES_QUERY_KEY: "position-activities",
   usePositionActivities: vi.fn((_: unknown, symbols: string[]) => {
     const buy: ActivityDetails = {
       id: "buy-1",
@@ -147,5 +148,28 @@ describe("useDividendSuggestions", () => {
     expect(ctx.api.logger.info).toHaveBeenCalledWith(
       "Dividend fetch complete: 2 eligible holdings, 0 with dividends, 0 suggestions; failed: ABC",
     );
+  });
+
+  it("ignores unrelated host queries when logging fetch completion", () => {
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const ctx = makeCtx();
+    const customWrapper = ({ children }: { children: React.ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+
+    const { rerender } = renderHook(() => useDividendSuggestions(ctx), {
+      wrapper: customWrapper,
+    });
+    expect(ctx.api.logger.info).toHaveBeenCalledTimes(1);
+
+    void client.fetchQuery({
+      queryKey: ["quotes", "AAPL"],
+      queryFn: () => new Promise(() => undefined),
+    });
+    rerender();
+
+    expect(ctx.api.logger.info).toHaveBeenCalledTimes(1);
   });
 });

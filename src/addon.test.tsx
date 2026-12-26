@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { cleanup } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { act, cleanup } from "@testing-library/react";
 import type { AddonContext } from "@wealthfolio/addon-sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import enable from "./addon";
@@ -96,5 +97,29 @@ describe("addon enable", () => {
     expect(ctx.api.logger.error).toHaveBeenCalledWith(
       expect.stringContaining("remove failed"),
     );
+  });
+
+  it("recreates root when rendered into a different routeRoot container", () => {
+    const ctx = makeCtx();
+    vi.mocked(ctx.api.query.getClient).mockReturnValue(new QueryClient());
+    enable(ctx);
+
+    const routeConfig = vi.mocked(ctx.router.add).mock.calls[0][0];
+    const first = document.createElement("div");
+    const second = document.createElement("div");
+
+    act(() => {
+      routeConfig.render({ root: first } as never);
+      routeConfig.render({ root: first } as never);
+      routeConfig.render({ root: second } as never);
+    });
+
+    expect(first.hasChildNodes()).toBe(false);
+    const onDisableCb = vi.mocked(ctx.onDisable).mock.calls[0][0] as () => void;
+    expect(() =>
+      act(() => {
+        onDisableCb();
+      }),
+    ).not.toThrow();
   });
 });

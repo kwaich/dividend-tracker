@@ -126,4 +126,40 @@ describe("useExistingDividends", () => {
       "", // sort
     );
   });
+
+  it("updates missing-symbol fallback after profile refetch", async () => {
+    const getProfile = vi
+      .fn()
+      .mockResolvedValueOnce({ displayCode: "OLD", instrumentSymbol: "OLD" })
+      .mockResolvedValueOnce({ displayCode: "NEW", instrumentSymbol: "NEW" });
+    mockSearch.mockResolvedValue({
+      data: [{ ...makeDividend("d1"), assetSymbol: "" }],
+      meta: { totalRowCount: 1 },
+    });
+
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    const ctx = {
+      api: {
+        activities: { search: mockSearch },
+        assets: { getProfile },
+      },
+    } as unknown as AddonContext;
+
+    const { result } = renderHook(() => useExistingDividends(ctx), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client }, children),
+    });
+
+    await waitFor(() =>
+      expect(result.current.existingDivs?.[0].assetSymbol).toBe("OLD"),
+    );
+
+    await client.invalidateQueries({ queryKey: ["asset_data", "asset1"] });
+
+    await waitFor(() =>
+      expect(result.current.existingDivs?.[0].assetSymbol).toBe("NEW"),
+    );
+  });
 });

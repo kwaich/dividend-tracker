@@ -1,13 +1,13 @@
-import { useQueries } from "@tanstack/react-query";
+import { useQueries, type UseQueryResult } from "@tanstack/react-query";
 import type { Account, AddonContext, Holding } from "@wealthfolio/addon-sdk";
 import { QueryKeys } from "@wealthfolio/addon-sdk";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 export function useHoldingsByAccount(
   ctx: AddonContext,
   accounts: Account[],
 ): { holdings: Holding[]; isLoading: boolean } {
-  const queries = useQueries({
+  return useQueries({
     queries: useMemo(
       () =>
         accounts.map((account) => ({
@@ -16,15 +16,12 @@ export function useHoldingsByAccount(
         })),
       [accounts, ctx.api.portfolio],
     ),
+    combine: useCallback(
+      (results: UseQueryResult<Holding[], Error>[]) => ({
+        holdings: results.flatMap((q) => q.data ?? []),
+        isLoading: accounts.length > 0 && results.some((q) => q.isLoading),
+      }),
+      [accounts.length],
+    ),
   });
-
-  const isLoading = accounts.length > 0 && queries.some((q) => q.isLoading);
-
-  const queriesData = queries.map((q) => q.data);
-  const holdings = useMemo(
-    () => queriesData.flatMap((d) => d ?? []),
-    [queriesData],
-  );
-
-  return { holdings, isLoading };
 }

@@ -99,7 +99,7 @@ pnpm dev:server
 - Suggestions are matched on the ex-date, but brokers usually record the pay
   date. An existing dividend counts as already recorded if it falls up to
   **Match days** after the ex-date (default 3) or up to 3 days before it. If
-  your broker's dates lag by more, raise **Match days** on the Suggestions tab
+  your broker's dates lag by more, raise **Match days** above the table
   (1–31 days, remembered between sessions). Keep it below the payout interval
   (under 7 for weekly payers, under 30 for monthly) so one recorded dividend
   doesn't hide a missing one.
