@@ -114,7 +114,6 @@ describe("buildQuantityTimeline", () => {
       { date: "2025-01-01", quantity: 10 },
       { date: "2025-06-15", quantity: 40 },
     ]);
-    expect(getQuantityAtDate(timeline, "2025-06-16")).toBe(40);
   });
 
   it("handles TRANSFER_IN and TRANSFER_OUT", () => {
@@ -246,6 +245,10 @@ describe("getQuantityAtDate", () => {
     expect(getQuantityAtDate(timeline, "2025-01-15")).toBe(0);
   });
 
+  it("excludes additional shares bought on the ex-date", () => {
+    expect(getQuantityAtDate(timeline, "2025-03-01")).toBe(10);
+  });
+
   it("counts shares sold on the ex-date", () => {
     expect(getQuantityAtDate(timeline, "2025-06-01")).toBe(15);
   });
@@ -258,6 +261,37 @@ describe("getQuantityAtDate", () => {
     ];
     expect(getQuantityAtDate(trades, "2025-01-15")).toBe(10);
     expect(getQuantityAtDate(trades, "2025-01-16")).toBe(3);
+  });
+
+  it("uses the final checkpoint from multiple trades before the ex-date", () => {
+    const trades = [
+      { date: "2025-01-14", quantity: 10 },
+      { date: "2025-01-14", quantity: 18 },
+      { date: "2025-01-15", quantity: 5 },
+    ];
+    expect(getQuantityAtDate(trades, "2025-01-15")).toBe(18);
+  });
+
+  it("uses post-split quantity after an earlier split", () => {
+    const splitTimeline = buildQuantityTimeline(
+      [
+        makeActivity({
+          activityType: "BUY",
+          date: new Date("2025-01-01"),
+          accountId: "acct1",
+          quantity: "10",
+        }),
+        makeActivity({
+          activityType: "SPLIT",
+          date: new Date("2025-06-15"),
+          accountId: "acct1",
+          quantity: "0",
+          amount: "4",
+        }),
+      ],
+      "acct1",
+    );
+    expect(getQuantityAtDate(splitTimeline, "2025-06-16")).toBe(40);
   });
 
   it("returns most recent quantity between checkpoints", () => {
