@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   computeWithholdingTax,
   effectiveTax,
@@ -123,6 +123,7 @@ describe("withholding rate persistence", () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     localStorage.clear();
   });
 
@@ -145,5 +146,21 @@ describe("withholding rate persistence", () => {
     saveWithholdingRate(undefined);
     expect(localStorage.getItem(WITHHOLDING_RATE_STORAGE_KEY)).toBeNull();
     expect(loadWithholdingRate()).toBeUndefined();
+  });
+
+  it("falls back safely when localStorage throws", () => {
+    vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new Error("SecurityError");
+    });
+
+    expect(loadWithholdingRate()).toBeUndefined();
+    expect(() => saveWithholdingRate(15)).not.toThrow();
+    expect(() => saveWithholdingRate(undefined)).not.toThrow();
   });
 });

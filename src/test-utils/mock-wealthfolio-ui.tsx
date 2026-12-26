@@ -3,11 +3,18 @@
  * Lightweight mock factory for @wealthfolio/ui components.
  * Avoids importing real Radix UI (which brings a second React instance).
  */
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useEffect, type ReactNode } from "react";
 import {
-  useReactTable,
+  flexRender,
   getCoreRowModel,
   getFilteredRowModel,
+  getSortedRowModel,
+  useReactTable,
+  type ColumnDef,
+  type FilterFn,
+  type InitialTableState,
+  type Row,
+  type Table,
 } from "@tanstack/react-table";
 
 // ── Badge ──────────────────────────────────────────────────────
@@ -37,13 +44,14 @@ export const Checkbox = ({
   onCheckedChange,
   ...props
 }: {
-  checked?: boolean;
+  checked?: boolean | "indeterminate";
   onCheckedChange?: (v: boolean) => void;
   [k: string]: unknown;
 }) => (
   <input
     type="checkbox"
-    checked={Boolean(checked)}
+    checked={checked === true}
+    data-indeterminate={checked === "indeterminate" ? "true" : undefined}
     onChange={(e) => onCheckedChange?.(e.target.checked)}
     {...props}
   />
@@ -200,10 +208,152 @@ export const FacetedSearchInput = ({
     placeholder={placeholder}
   />
 );
-export const FacetedFilter = ({ title }: { title: string }) => (
-  <button type="button">{title}</button>
+export const FacetedFilter = ({
+  title,
+  options = [],
+  selectedValues = new Set<string>(),
+  onFilterChange,
+}: {
+  title: string;
+  options?: { label: string; value: string }[];
+  selectedValues?: Set<string>;
+  onFilterChange?: (values: Set<string>) => void;
+}) => (
+  <div data-testid={`filter-${title.toLowerCase()}`}>
+    <button type="button">{title}</button>
+    {options.map((opt) => {
+      const isSelected = selectedValues.has(opt.value);
+      return (
+        <button
+          key={opt.value}
+          type="button"
+          aria-label={`${title}: ${opt.label}`}
+          aria-pressed={isSelected}
+          onClick={() => {
+            const next = new Set(selectedValues);
+            if (next.has(opt.value)) next.delete(opt.value);
+            else next.add(opt.value);
+            onFilterChange?.(next);
+          }}
+        >
+          {opt.label}
+        </button>
+      );
+    })}
+  </div>
 );
-export const DataGrid = () => <div data-testid="data-grid" />;
+
+interface MockDataGridMeta {
+  getCellState?: (
+    rowIndex: number,
+    columnId: string,
+  ) => { type: string; messages: string[] } | null;
+}
+
+export interface MockDataGridProps<TData = unknown> {
+  table?: Table<TData>;
+  onDataChange?: (data: TData[]) => void;
+  meta?: MockDataGridMeta;
+  [k: string]: unknown;
+}
+
+export let lastDataGridProps: MockDataGridProps | null = null;
+
+export const DataGrid = <TData,>({
+  table,
+  onDataChange,
+  meta,
+}: MockDataGridProps<TData>) => {
+  lastDataGridProps = {
+    table: table as Table<unknown> | undefined,
+    onDataChange: onDataChange as ((data: unknown[]) => void) | undefined,
+    meta,
+  };
+
+  useEffect(() => {
+    return () => {
+      lastDataGridProps = null;
+    };
+  }, []);
+
+  if (!table) return <div data-testid="data-grid" />;
+
+  return (
+    <div data-testid="data-grid">
+      <table>
+        <thead>
+          {table.getHeaderGroups().map((headerGroup) => (
+            <tr key={headerGroup.id}>
+              {headerGroup.headers.map((header) => (
+                <th key={header.id}>
+                  {header.isPlaceholder
+                    ? null
+                    : flexRender(
+                        header.column.columnDef.header,
+                        header.getContext(),
+                      )}
+                </th>
+              ))}
+            </tr>
+          ))}
+        </thead>
+        <tbody>
+          {table.getRowModel().rows.map((row, rowIndex) => (
+            <tr key={row.id} data-row-id={row.id}>
+              {row.getVisibleCells().map((cell) => {
+                const cellState = meta?.getCellState?.(
+                  rowIndex,
+                  cell.column.id,
+                );
+                const cellMeta = cell.column.columnDef.meta as
+                  | {
+                      cell?: {
+                        options?: (rowData: unknown) => {
+                          value: string;
+                          label: string;
+                        }[];
+                      };
+                    }
+                  | undefined;
+                const dynamicOptions =
+                  typeof cellMeta?.cell?.options === "function"
+                    ? cellMeta.cell.options(row.original)
+                    : undefined;
+                const rendered = cell.column.columnDef.cell
+                  ? flexRender(cell.column.columnDef.cell, cell.getContext())
+                  : undefined;
+
+                return (
+                  <td
+                    key={cell.id}
+                    data-column-id={cell.column.id}
+                    data-cell-state={cellState?.type ?? ""}
+                    data-options={
+                      dynamicOptions
+                        ? dynamicOptions.map((o) => o.value).join(",")
+                        : undefined
+                    }
+                  >
+                    {rendered !== undefined
+                      ? rendered
+                      : (() => {
+                          const value = cell.getValue();
+                          return typeof value === "string" ||
+                            typeof value === "number" ||
+                            typeof value === "boolean"
+                            ? String(value)
+                            : "";
+                        })()}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+};
 
 // ── Page layout ────────────────────────────────────────────────
 export const Page = ({ children }: { children: ReactNode }) => (
@@ -236,9 +386,14 @@ export const worldCurrencies = [
 ];
 export function useDataGrid<TData>(options: {
   data: TData[];
-  columns: never[];
+  columns: ColumnDef<TData, unknown>[];
   getRowId?: (row: TData) => string;
-  enableRowSelection?: (row: { original: TData }) => boolean;
+  enableRowSelection?: (row: Row<TData>) => boolean;
+  globalFilterFn?: FilterFn<TData>;
+  initialState?: InitialTableState;
+  meta?: MockDataGridMeta;
+  onDataChange?: (data: TData[]) => void;
+  [k: string]: unknown;
 }) {
   const table = useReactTable({
     data: options.data,
@@ -246,7 +401,11 @@ export function useDataGrid<TData>(options: {
     getRowId: options.getRowId,
     getCoreRowModel: getCoreRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    enableRowSelection: options.enableRowSelection as never,
+    getSortedRowModel: getSortedRowModel(),
+    enableRowSelection: options.enableRowSelection,
+    globalFilterFn: options.globalFilterFn,
+    initialState: options.initialState,
+    meta: options.meta as Record<string, unknown> | undefined,
   });
-  return { table };
+  return { table, onDataChange: options.onDataChange, meta: options.meta };
 }

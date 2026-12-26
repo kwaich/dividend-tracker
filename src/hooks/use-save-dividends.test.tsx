@@ -1,15 +1,12 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryKeys, type AddonContext } from "@wealthfolio/addon-sdk";
 import type { ReactNode } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MARKET_DIVIDENDS_QUERY_KEY } from "./use-market-dividends";
 import { useLocalDividendData } from "./use-local-dividend-data";
 import { useSaveDividends } from "./use-save-dividends";
 import type { DividendRow } from "../types";
-
-afterEach(() => cleanup());
 
 // The addon mounts its React tree with the client from
 // ctx.api.query.getClient(); invalidations must go through that client

@@ -1,6 +1,5 @@
-// @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, renderHook, waitFor } from "@testing-library/react";
+import { renderHook, waitFor } from "@testing-library/react";
 import type { ActivityDetails, AddonContext } from "@wealthfolio/addon-sdk";
 import { createElement, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -45,7 +44,6 @@ function makeDividend(id: string): ActivityDetails {
 }
 
 afterEach(() => {
-  cleanup();
   vi.clearAllMocks();
 });
 

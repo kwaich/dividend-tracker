@@ -30,8 +30,9 @@ src/
 | Dev (watch build)       | `pnpm dev`        |
 | Dev server              | `pnpm dev:server` |
 | Build                   | `pnpm build`      |
-| Tests                   | `pnpm test`       |
-| Tests (watch)           | `pnpm test:watch` |
+| Tests                   | `pnpm test`          |
+| Tests (coverage)        | `pnpm test:coverage` |
+| Tests (watch)           | `pnpm test:watch`    |
 | Type check              | `pnpm type-check` |
 | Lint                    | `pnpm lint`       |
 | Format                  | `pnpm format`     |
@@ -74,8 +75,13 @@ addon.tsx → DividendPage → DividendSuggestions (components/suggestions.tsx)
 - **Addon lifecycle**: `addon.tsx` must default-export `enable(context)` and
   register cleanup via `context.onDisable(...)` — Wealthfolio calls these on
   install/uninstall.
-- **Test mocks**: `src/test-utils/mock-wealthfolio-ui.tsx` mocks `@wealthfolio/ui`
-  for tests. Use it when testing components that consume Wealthfolio UI primitives.
+- **Test mocks & helpers**: `src/test-utils/mock-wealthfolio-ui.tsx` mocks
+  `@wealthfolio/ui` (including `DataGrid`, `useDataGrid`, and `FacetedFilter`);
+  use `src/test-utils/test-helpers.tsx` (`createMockContext`,
+  `createQueryWrapper`, `renderWithQuery`) for new tests. `vitest.config.ts`
+  sets `jsdom` globally (with 90/90/90/85 coverage thresholds gated in CI via
+  `pnpm test:coverage`) and `src/test-setup.ts` runs `cleanup()` globally, so
+  omit `// @vitest-environment jsdom` and per-file `cleanup()`.
 - **User settings**: persisted in `localStorage` (withholding rate in
   `lib/withholding.ts`, match window in `lib/is-duplicate.ts`). Wrap every
   access in try/catch — it can throw in the sandboxed iframe.

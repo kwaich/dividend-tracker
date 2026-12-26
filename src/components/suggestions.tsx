@@ -422,11 +422,15 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
           const prev = prevById.get(r.id);
           const taxOverride =
             prev && r.tax !== prev.tax ? (r.tax ?? undefined) : r.taxOverride;
-          return { ...r, tax: undefined, taxOverride };
+          const accountName =
+            prev && r.accountId !== prev.accountId
+              ? accountNameMap.get(r.accountId)
+              : r.accountName;
+          return { ...r, tax: undefined, taxOverride, accountName };
         }),
       );
     },
-    [onDataChange],
+    [onDataChange, accountNameMap],
   );
 
   const { save, saving } = useSaveDividends(ctx);
@@ -785,8 +789,17 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
 
   const handleSaveEdit = () => {
     if (!editRow || isEditAmountInvalid) return;
+    const nextAccountId = editLocal.accountId ?? editRow.accountId;
     setLocalData((prev) =>
-      prev.map((r) => (r.id === editRow.id ? { ...r, ...editLocal } : r)),
+      prev.map((r) =>
+        r.id === editRow.id
+          ? {
+              ...r,
+              ...editLocal,
+              accountName: accountNameMap.get(nextAccountId),
+            }
+          : r,
+      ),
     );
     setEditRow(null);
   };
