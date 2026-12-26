@@ -48,7 +48,7 @@ function getEffectiveDateMs(a: ActivityDetails): number {
     typeof a.comment === "string"
       ? /ex-date:(\d{4}-\d{2}-\d{2})/.exec(a.comment)
       : null;
-  if (match) return new Date(match[1] + "T00:00:00").getTime();
+  if (match) return new Date(match[1] + "T00:00:00Z").getTime();
   return new Date(a.date).getTime();
 }
 

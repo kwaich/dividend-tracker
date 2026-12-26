@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import type { AddonContext } from "@wealthfolio/addon-sdk";
+import { QueryKeys, type AddonContext } from "@wealthfolio/addon-sdk";
 import { useState } from "react";
 import type { DividendRow } from "../types";
 import { sanitizeTax } from "../lib/withholding";
@@ -13,19 +13,27 @@ export function useSaveDividends(ctx: AddonContext) {
   const queryClient = useQueryClient();
 
   const save = async (rows: DividendRow[]) => {
-    const valid = rows.filter((r) => r.status === "new");
-    if (valid.length === 0) return;
+    const candidates = rows.filter((r) => r.status === "new");
+    if (candidates.length === 0) return;
 
     const byAccount = new Map<string, DividendRow[]>();
-    for (const s of valid) {
+    let totalCreated = 0;
+    let totalErrors = 0;
+    const errorMessages: string[] = [];
+
+    for (const s of candidates) {
+      if (!Number.isFinite(s.amount) || s.amount <= 0) {
+        totalErrors += 1;
+        const msg = `Invalid amount for ${s.symbol} (${s.date})`;
+        ctx.api.logger.error(msg);
+        errorMessages.push(msg);
+        continue;
+      }
       if (!byAccount.has(s.accountId)) byAccount.set(s.accountId, []);
       byAccount.get(s.accountId)!.push(s);
     }
 
     setSaving(true);
-    let totalCreated = 0;
-    let totalErrors = 0;
-    const errorMessages: string[] = [];
 
     try {
       const results = await Promise.allSettled(
@@ -34,7 +42,7 @@ export function useSaveDividends(ctx: AddonContext) {
             creates: group.map((s) => ({
               accountId: s.accountId,
               activityType: "DIVIDEND",
-              activityDate: s.payDate ?? s.date,
+              activityDate: s.payDate || s.date,
               assetId: s.assetId,
               asset: { id: s.assetId },
               amount: s.amount,
@@ -77,10 +85,12 @@ export function useSaveDividends(ctx: AddonContext) {
         );
       }
 
-      queryClient.invalidateQueries({ queryKey: ["activities"] });
-      queryClient.invalidateQueries({
-        queryKey: [MARKET_DIVIDENDS_QUERY_KEY],
-      });
+      if (byAccount.size > 0) {
+        queryClient.invalidateQueries({ queryKey: [QueryKeys.ACTIVITIES] });
+        queryClient.invalidateQueries({
+          queryKey: [MARKET_DIVIDENDS_QUERY_KEY],
+        });
+      }
     } finally {
       setSaving(false);
     }

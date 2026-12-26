@@ -80,12 +80,44 @@ describe("usePositionActivities", () => {
     await waitFor(() => {
       expect(search).toHaveBeenCalledWith(
         0,
-        5000,
+        1000,
         expect.objectContaining({ symbol: "asset-id-aapl" }),
         "",
         { id: "date", desc: false },
       );
     });
+  });
+
+  it("paginates across multiple pages until all activities are fetched", async () => {
+    const page0 = Array.from({ length: 1000 }, (_, i) => ({
+      ...buyActivity,
+      id: `buy-${i}`,
+    }));
+    const page1 = [{ ...buyActivity, id: "buy-1000" }];
+    const search = vi
+      .fn()
+      .mockResolvedValueOnce({ data: page0, meta: { totalRowCount: 1001 } })
+      .mockResolvedValueOnce({ data: page1, meta: { totalRowCount: 1001 } });
+    const ctx = makeCtx(search);
+
+    const { result } = renderHook(
+      () => usePositionActivities(ctx, ["AAPL"], new Map()),
+      { wrapper: makeWrapper().wrapper },
+    );
+
+    await waitFor(() => {
+      expect(result.current.allLoaded).toBe(true);
+      expect(result.current.data.get("AAPL")).toHaveLength(1001);
+    });
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(search).toHaveBeenNthCalledWith(
+      2,
+      1,
+      1000,
+      expect.objectContaining({ symbol: "AAPL" }),
+      "",
+      { id: "date", desc: false },
+    );
   });
 
   it("returns data Map keyed by original symbol with ActivityDetails arrays", async () => {

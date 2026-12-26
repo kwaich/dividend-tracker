@@ -135,4 +135,23 @@ describe("useHoldingsByAccount", () => {
       expect(result.current.isLoading).toBe(false);
     });
   });
+
+  it("keeps holdings reference stable across rerenders with unchanged data", async () => {
+    const getHoldings = vi.fn().mockResolvedValue(fakeHoldings);
+    const ctx = makeCtx(getHoldings);
+    const accounts = [fakeAccount];
+
+    const { result, rerender } = renderHook(
+      () => useHoldingsByAccount(ctx, accounts),
+      { wrapper: makeWrapper() },
+    );
+
+    await waitFor(() => {
+      expect(result.current.holdings).toEqual(fakeHoldings);
+    });
+
+    const firstHoldings = result.current.holdings;
+    rerender();
+    expect(result.current.holdings).toBe(firstHoldings);
+  });
 });

@@ -71,8 +71,9 @@ addon.tsx → DividendPage → DividendSuggestions (components/suggestions.tsx)
   works) but are rollup `external`s at build time — the Wealthfolio host
   resolves them at runtime (`hostProvidedDependencies` in `vite.config.ts`).
   Don't bundle them.
-- **Addon lifecycle**: `addon.tsx` must export `enable(sdk)` and `disable()`
-  — Wealthfolio calls these on install/uninstall.
+- **Addon lifecycle**: `addon.tsx` must default-export `enable(context)` and
+  register cleanup via `context.onDisable(...)` — Wealthfolio calls these on
+  install/uninstall.
 - **Test mocks**: `src/test-utils/mock-wealthfolio-ui.tsx` mocks `@wealthfolio/ui`
   for tests. Use it when testing components that consume Wealthfolio UI primitives.
 - **User settings**: persisted in `localStorage` (withholding rate in

@@ -2,6 +2,7 @@ import { useIsFetching } from "@tanstack/react-query";
 import type { AddonContext } from "@wealthfolio/addon-sdk";
 import { useEffect, useMemo, useRef } from "react";
 import { isDuplicate } from "../lib/is-duplicate";
+import { isSuggestionQueryFetching } from "../lib/suggestion-queries";
 import {
   buildQuantityTimeline,
   getQuantityAtDate,
@@ -11,7 +12,10 @@ import { useAccounts } from "./use-accounts";
 import { useAssetProfiles } from "./use-asset-profiles";
 import { useExistingDividends } from "./use-existing-dividends";
 import { useHoldingsByAccount } from "./use-holdings-by-account";
-import { useMarketDividends } from "./use-market-dividends";
+import {
+  useMarketDividends,
+  type MarketDividendError,
+} from "./use-market-dividends";
 import { usePositionActivities } from "./use-position-activities";
 
 export function useDividendSuggestions(
@@ -21,7 +25,7 @@ export function useDividendSuggestions(
   suggestions: DividendSuggestion[];
   isLoading: boolean;
   accountNameMap: Map<string, string>;
-  errors: { symbol: string; error: Error }[];
+  errors: MarketDividendError[];
 } {
   const { accounts, isLoading: accountsLoading } = useAccounts(ctx);
   const { holdings, isLoading: holdingsLoading } = useHoldingsByAccount(
@@ -222,7 +226,8 @@ export function useDividendSuggestions(
 
   // Log a summary each time fetching settles — on first load and after
   // refresh/retry, which refetch in the background without flipping isLoading.
-  const isFetching = useIsFetching() > 0;
+  const isFetching =
+    useIsFetching({ predicate: isSuggestionQueryFetching }) > 0;
   const settled = !isLoading && !isFetching;
   const wasSettled = useRef(false);
   useEffect(() => {

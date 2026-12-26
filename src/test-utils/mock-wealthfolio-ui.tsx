@@ -1,40 +1,14 @@
+/* eslint-disable react-refresh/only-export-components */
 /**
  * Lightweight mock factory for @wealthfolio/ui components.
  * Avoids importing real Radix UI (which brings a second React instance).
  */
 import { createContext, useContext, type ReactNode } from "react";
-
-// ── Table ──────────────────────────────────────────────────────
-export const Table = ({ children }: { children: ReactNode }) => (
-  <table>{children}</table>
-);
-export const TableHeader = ({ children }: { children: ReactNode }) => (
-  <thead>{children}</thead>
-);
-export const TableBody = ({ children }: { children: ReactNode }) => (
-  <tbody>{children}</tbody>
-);
-export const TableHead = ({
-  children,
-  ...props
-}: {
-  children?: ReactNode;
-  [k: string]: unknown;
-}) => <th {...props}>{children}</th>;
-export const TableRow = ({
-  children,
-  ...props
-}: {
-  children?: ReactNode;
-  [k: string]: unknown;
-}) => <tr {...props}>{children}</tr>;
-export const TableCell = ({
-  children,
-  ...props
-}: {
-  children?: ReactNode;
-  [k: string]: unknown;
-}) => <td {...props}>{children}</td>;
+import {
+  useReactTable,
+  getCoreRowModel,
+  getFilteredRowModel,
+} from "@tanstack/react-table";
 
 // ── Badge ──────────────────────────────────────────────────────
 export const Badge = ({
@@ -55,7 +29,7 @@ export const AlertDescription = ({ children }: { children: ReactNode }) => (
 // ── Button ─────────────────────────────────────────────────────
 export const Button = (
   props: React.ButtonHTMLAttributes<HTMLButtonElement>,
-) => <button {...props} />;
+) => <button type="button" {...props} />;
 
 // ── Checkbox ───────────────────────────────────────────────────
 export const Checkbox = ({
@@ -69,7 +43,7 @@ export const Checkbox = ({
 }) => (
   <input
     type="checkbox"
-    checked={checked}
+    checked={Boolean(checked)}
     onChange={(e) => onCheckedChange?.(e.target.checked)}
     {...props}
   />
@@ -88,29 +62,21 @@ export const Label = ({
   <label {...props}>{children}</label>
 );
 
-// ── DatePickerInput ────────────────────────────────────────────
-export const DatePickerInput = ({
+// ── CurrencyInput ──────────────────────────────────────────────
+export const CurrencyInput = ({
+  id,
   value,
   onChange,
-  placeholder,
 }: {
-  value?: Date | string;
-  onChange?: (d: Date | undefined) => void;
-  placeholder?: string;
+  id?: string;
+  value?: string;
+  onChange?: (currency: string) => void;
+  [k: string]: unknown;
 }) => (
   <input
-    type="date"
-    value={
-      value
-        ? typeof value === "string"
-          ? value
-          : value.toISOString().slice(0, 10)
-        : ""
-    }
-    onChange={(e) =>
-      onChange?.(e.target.value ? new Date(e.target.value) : undefined)
-    }
-    placeholder={placeholder}
+    id={id}
+    value={value ?? ""}
+    onChange={(e) => onChange?.(e.target.value)}
   />
 );
 
@@ -141,7 +107,7 @@ export const SelectTrigger = ({
   children?: ReactNode;
   [k: string]: unknown;
 }) => (
-  <button role="combobox" aria-haspopup="listbox" {...props}>
+  <button type="button" role="combobox" aria-haspopup="listbox" {...props}>
     {children}
   </button>
 );
@@ -166,62 +132,78 @@ export const SelectItem = ({
   );
 };
 
-// ── Tabs ───────────────────────────────────────────────────────
-interface TabsCtx {
-  value: string;
-  onValueChange?: (v: string) => void;
-}
-const TabsContext = createContext<TabsCtx>({ value: "" });
+// ── Sheet ──────────────────────────────────────────────────────
+export const Sheet = ({
+  children,
+  open,
+}: {
+  children: ReactNode;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+}) => (open ? <div role="dialog">{children}</div> : null);
+export const SheetContent = ({ children }: { children: ReactNode }) => (
+  <div>{children}</div>
+);
+export const SheetHeader = ({ children }: { children: ReactNode }) => (
+  <div>{children}</div>
+);
+export const SheetTitle = ({ children }: { children: ReactNode }) => (
+  <h2>{children}</h2>
+);
+export const SheetFooter = ({ children }: { children: ReactNode }) => (
+  <div>{children}</div>
+);
 
-export const Tabs = ({
-  children,
+// ── Popover / Tooltip / Misc ───────────────────────────────────
+export const Popover = ({ children }: { children: ReactNode }) => (
+  <div>{children}</div>
+);
+export const PopoverTrigger = ({ children }: { children: ReactNode }) => (
+  <>{children}</>
+);
+export const PopoverContent = ({ children }: { children: ReactNode }) => (
+  <div>{children}</div>
+);
+export const TooltipProvider = ({ children }: { children: ReactNode }) => (
+  <>{children}</>
+);
+export const Tooltip = ({ children }: { children: ReactNode }) => (
+  <>{children}</>
+);
+export const TooltipTrigger = ({ children }: { children: ReactNode }) => (
+  <>{children}</>
+);
+export const TooltipContent = ({ children }: { children: ReactNode }) => (
+  <>{children}</>
+);
+export const ScrollArea = ({ children }: { children: ReactNode }) => (
+  <div>{children}</div>
+);
+export const Separator = () => <hr />;
+export const TickerAvatar = ({ symbol }: { symbol: string }) => (
+  <span>{symbol}</span>
+);
+export const FacetedSearchInput = ({
   value,
-  defaultValue,
-  onValueChange,
+  onChange,
+  placeholder,
 }: {
-  children: ReactNode;
-  value?: string;
-  defaultValue?: string;
-  onValueChange?: (v: string) => void;
+  value: string;
+  onChange: (value: string) => void;
+  onClear?: () => void;
+  placeholder?: string;
+  className?: string;
 }) => (
-  <TabsContext.Provider
-    value={{ value: value ?? defaultValue ?? "", onValueChange }}
-  >
-    {children}
-  </TabsContext.Provider>
+  <input
+    value={value}
+    onChange={(e) => onChange(e.target.value)}
+    placeholder={placeholder}
+  />
 );
-export const TabsList = ({ children }: { children: ReactNode }) => (
-  <div role="tablist">{children}</div>
+export const FacetedFilter = ({ title }: { title: string }) => (
+  <button type="button">{title}</button>
 );
-export const TabsTrigger = ({
-  children,
-  value,
-}: {
-  children: ReactNode;
-  value: string;
-}) => {
-  const { value: active, onValueChange } = useContext(TabsContext);
-  return (
-    <button
-      role="tab"
-      data-state={active === value ? "active" : "inactive"}
-      onClick={() => onValueChange?.(value)}
-    >
-      {children}
-    </button>
-  );
-};
-export const TabsContent = ({
-  children,
-  value,
-}: {
-  children: ReactNode;
-  value: string;
-  [k: string]: unknown;
-}) => {
-  const { value: active } = useContext(TabsContext);
-  return active === value ? <div>{children}</div> : null;
-};
+export const DataGrid = () => <div data-testid="data-grid" />;
 
 // ── Page layout ────────────────────────────────────────────────
 export const Page = ({ children }: { children: ReactNode }) => (
@@ -238,9 +220,33 @@ export const PageHeader = ({ heading }: { heading?: string }) => (
 export const Icons = new Proxy({}, { get: () => () => null });
 
 // ── Utility functions ──────────────────────────────────────────
+export const cn = (...classes: (string | false | null | undefined)[]) =>
+  classes.filter(Boolean).join(" ");
+
 export const formatAmount = (
   amount: number | string | null,
   currency: string,
 ) => (amount == null ? "-" : `${currency}:${Number(amount).toFixed(2)}`);
 
 export const useBalancePrivacy = () => ({ isBalanceHidden: false });
+export const useIsMobile = () => false;
+export const worldCurrencies = [
+  { label: "US Dollar", value: "USD" },
+  { label: "Euro", value: "EUR" },
+];
+export function useDataGrid<TData>(options: {
+  data: TData[];
+  columns: never[];
+  getRowId?: (row: TData) => string;
+  enableRowSelection?: (row: { original: TData }) => boolean;
+}) {
+  const table = useReactTable({
+    data: options.data,
+    columns: options.columns,
+    getRowId: options.getRowId,
+    getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
+    enableRowSelection: options.enableRowSelection as never,
+  });
+  return { table };
+}

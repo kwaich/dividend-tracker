@@ -265,6 +265,42 @@ describe("isDuplicate windowDays option", () => {
       ),
     ).toBe(false);
   });
+
+  it("parses ex-date comments as UTC midnight at exact window boundaries", () => {
+    const commented = [
+      makeActivity({
+        assetId: "aapl-us",
+        assetSymbol: "AAPL",
+        accountId: "acct1",
+        date: new Date("2025-07-01T00:00:00Z"),
+        comment: "ex-date:2025-06-15",
+      }),
+    ];
+    expect(
+      isDuplicate("aapl-us", "AAPL", baseDateMs - 3 * DAY, "acct1", commented),
+    ).toBe(true);
+    expect(
+      isDuplicate(
+        "aapl-us",
+        "AAPL",
+        baseDateMs - 3 * DAY - 1,
+        "acct1",
+        commented,
+      ),
+    ).toBe(false);
+    expect(
+      isDuplicate("aapl-us", "AAPL", baseDateMs + 3 * DAY, "acct1", commented),
+    ).toBe(true);
+    expect(
+      isDuplicate(
+        "aapl-us",
+        "AAPL",
+        baseDateMs + 3 * DAY + 1,
+        "acct1",
+        commented,
+      ),
+    ).toBe(false);
+  });
 });
 
 describe("match window persistence", () => {

@@ -162,8 +162,58 @@ describe("useLocalDividendData", () => {
     rerender({ rows: [row("n1", "2024-03-01")] });
     expect(result.current.dataKey).toBe(firstKey);
 
-    // Add a new row — key should change.
+    // Add a new row — key should change immediately on the same render.
     rerender({ rows: [...initial, row("n2", "2024-04-01")] });
     expect(result.current.dataKey).not.toBe(firstKey);
+  });
+
+  it("refreshes updated existing rows while preserving edits on new rows", () => {
+    const initialNew = [row("n1", "2024-03-01", "new", { amount: 10 })];
+    const initialExisting = [
+      row("e1", "2024-02-01", "existing", { amount: 5, tax: 1 }),
+    ];
+
+    const { result, rerender } = renderHook(
+      ({ existing }: { existing: DividendRow[] }) =>
+        useLocalDividendData(initialNew, existing),
+      { initialProps: { existing: initialExisting } },
+    );
+
+    act(() => {
+      result.current.onDataChange(
+        result.current.localData.map((r) =>
+          r.id === "n1" ? { ...r, amount: 42 } : r,
+        ),
+      );
+    });
+
+    rerender({
+      existing: [row("e1", "2024-02-01", "existing", { amount: 7, tax: 2 })],
+    });
+
+    expect(result.current.localData.find((r) => r.id === "e1")).toMatchObject({
+      amount: 7,
+      tax: 2,
+    });
+    expect(result.current.localData.find((r) => r.id === "n1")?.amount).toBe(
+      42,
+    );
+  });
+
+  it("re-sorts localData when an existing row date changes without changing ids", () => {
+    const initialNew = [row("n1", "2024-03-01", "new")];
+    const initialExisting = [row("e1", "2024-02-01", "existing")];
+
+    const { result, rerender } = renderHook(
+      ({ existing }: { existing: DividendRow[] }) =>
+        useLocalDividendData(initialNew, existing),
+      { initialProps: { existing: initialExisting } },
+    );
+
+    expect(result.current.localData.map((r) => r.id)).toEqual(["n1", "e1"]);
+
+    rerender({ existing: [row("e1", "2024-04-01", "existing")] });
+
+    expect(result.current.localData.map((r) => r.id)).toEqual(["e1", "n1"]);
   });
 });

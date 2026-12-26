@@ -1,6 +1,6 @@
 {
   "name": "dividend-tracker",
-  "version": "1.5.0",
+  "version": "1.5.1",
   "description": "Find and add missing dividend activities by fetching historical market data",
   "type": "module",
   "main": "dist/addon.js",
@@ -16,7 +16,7 @@
     "dev": "vite build --watch",
     "dev:server": "wealthfolio dev",
     "clean": "rm -rf dist",
-    "package": "mkdir -p dist && zip -r dist/$npm_package_name-$npm_package_version.zip manifest.json dist/ assets/ README.md",
+    "package": "mkdir -p dist && zip -r dist/$npm_package_name-$npm_package_version.zip manifest.json dist/ README.md -x 'dist/*.zip'",
     "bundle": "pnpm clean && pnpm build && pnpm package",
     "lint": "eslint src --ext .ts,.tsx",
     "format": "prettier --write \"src/**/*.{ts,tsx}\"",

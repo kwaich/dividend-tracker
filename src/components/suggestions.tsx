@@ -1,4 +1,4 @@
-import { QueryKeys, type AddonContext } from "@wealthfolio/addon-sdk";
+import type { AddonContext } from "@wealthfolio/addon-sdk";
 import {
   Alert,
   AlertDescription,
@@ -56,7 +56,6 @@ import { useDividendSuggestions } from "../hooks/use-dividend-suggestions";
 import { useExistingDividends } from "../hooks/use-existing-dividends";
 import { useLocalDividendData } from "../hooks/use-local-dividend-data";
 import { MARKET_DIVIDENDS_QUERY_KEY } from "../hooks/use-market-dividends";
-import { POSITION_ACTIVITIES_QUERY_KEY } from "../hooks/use-position-activities";
 import { useSaveDividends } from "../hooks/use-save-dividends";
 import type { DividendRow } from "../types";
 import {
@@ -67,19 +66,15 @@ import {
 } from "../lib/withholding";
 import { loadMatchWindowDays, saveMatchWindowDays } from "../lib/is-duplicate";
 import { payoutCurrencyOptions } from "../lib/payout-currencies";
+import {
+  SUGGESTION_QUERY_KEYS,
+  isSuggestionQueryFetching,
+} from "../lib/suggestion-queries";
 import { MatchWindowInput } from "./match-window-input";
 import { WithholdingRateInput } from "./withholding-rate-input";
 
-function DateRangePicker({
-  dateRange,
-  onDateChange,
-}: {
-  dateRange: DateRange | undefined;
-  onDateChange: React.Dispatch<React.SetStateAction<DateRange | undefined>>;
-}) {
-  const today = new Date();
-
-  const presets: { label: string; from: Date; to: Date }[] = [
+function buildDatePresets(today: Date) {
+  return [
     {
       label: "Last month",
       from: new Date(today.getFullYear(), today.getMonth() - 1, 1),
@@ -118,19 +113,43 @@ function DateRangePicker({
       to: today,
     },
   ];
+}
+
+function sameCalendarDay(a: Date | undefined, b: Date | undefined): boolean {
+  if (!a || !b) return false;
+  return format(a, "yyyy-MM-dd") === format(b, "yyyy-MM-dd");
+}
+
+function DateRangePicker({
+  dateRange,
+  onDateChange,
+}: {
+  dateRange: DateRange | undefined;
+  onDateChange: React.Dispatch<React.SetStateAction<DateRange | undefined>>;
+}) {
+  const presets = buildDatePresets(new Date());
 
   return (
     <div style={{ width: "180px", padding: "8px" }}>
-      {presets.map(({ label, from, to }) => (
-        <button
-          key={label}
-          type="button"
-          onClick={() => onDateChange({ from, to })}
-          className="hover:bg-muted w-full rounded px-2 py-1.5 text-left text-sm"
-        >
-          {label}
-        </button>
-      ))}
+      {presets.map(({ label, from, to }) => {
+        const isActive =
+          sameCalendarDay(dateRange?.from, from) &&
+          sameCalendarDay(dateRange?.to, to);
+        return (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => onDateChange({ from, to })}
+            className={cn(
+              "w-full rounded px-2 py-1.5 text-left text-sm",
+              isActive ? "bg-accent" : "hover:bg-muted",
+            )}
+          >
+            {label}
+          </button>
+        );
+      })}
       <div
         style={{
           borderTop: "1px solid var(--border)",
@@ -186,6 +205,43 @@ function MobileRow({
   const accountName =
     item.accountName ?? accountNameMap.get(item.accountId) ?? item.accountId;
 
+  const rowContent = (
+    <>
+      <Badge
+        variant={item.status === "new" ? "default" : "secondary"}
+        className="shrink-0 font-normal capitalize"
+      >
+        {item.status}
+      </Badge>
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
+        <div className="min-w-0 text-left">
+          <div className="font-mono text-sm font-medium">{item.symbol}</div>
+          <div className="text-muted-foreground text-xs">
+            {format(new Date(item.date + "T00:00:00"), "MMM d, yyyy")}
+          </div>
+        </div>
+        <div className="shrink-0 text-right">
+          <div className="text-sm tabular-nums">
+            {isBalanceHidden
+              ? "••••"
+              : formatAmount(item.amount, item.currency)}
+          </div>
+          {!isBalanceHidden && item.tax != null && item.tax > 0 && (
+            <div className="text-muted-foreground text-xs tabular-nums">
+              −{formatAmount(item.tax, item.currency)}
+            </div>
+          )}
+          <div className="text-muted-foreground max-w-[120px] truncate text-xs">
+            {accountName}
+          </div>
+        </div>
+      </div>
+      {item.status === "new" && (
+        <Icons.ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" />
+      )}
+    </>
+  );
+
   return (
     <div className="flex items-center gap-2 border-b py-2.5 px-1">
       <Checkbox
@@ -194,46 +250,19 @@ function MobileRow({
         disabled={!row.getCanSelect()}
         aria-label="Select row"
       />
-      <div
-        className={cn(
-          "flex min-w-0 flex-1 items-center gap-2",
-          item.status === "new" && "cursor-pointer",
-        )}
-        onClick={() => item.status === "new" && onEdit?.(item)}
-      >
-        <Badge
-          variant={item.status === "new" ? "default" : "secondary"}
-          className="shrink-0 font-normal capitalize"
+      {item.status === "new" ? (
+        <button
+          type="button"
+          className="flex min-w-0 flex-1 items-center gap-2 text-left"
+          onClick={() => onEdit?.(item)}
         >
-          {item.status}
-        </Badge>
-        <div className="flex min-w-0 flex-1 items-center justify-between gap-2">
-          <div className="min-w-0">
-            <div className="font-mono text-sm font-medium">{item.symbol}</div>
-            <div className="text-muted-foreground text-xs">
-              {format(new Date(item.date + "T00:00:00"), "MMM d, yyyy")}
-            </div>
-          </div>
-          <div className="shrink-0 text-right">
-            <div className="text-sm tabular-nums">
-              {isBalanceHidden
-                ? "••••"
-                : formatAmount(item.amount, item.currency)}
-            </div>
-            {!isBalanceHidden && item.tax != null && item.tax > 0 && (
-              <div className="text-muted-foreground text-xs tabular-nums">
-                −{formatAmount(item.tax, item.currency)}
-              </div>
-            )}
-            <div className="text-muted-foreground max-w-[120px] truncate text-xs">
-              {accountName}
-            </div>
-          </div>
+          {rowContent}
+        </button>
+      ) : (
+        <div className="flex min-w-0 flex-1 items-center gap-2">
+          {rowContent}
         </div>
-        {item.status === "new" && (
-          <Icons.ChevronRight className="text-muted-foreground h-4 w-4 shrink-0" />
-        )}
-      </div>
+      )}
     </div>
   );
 }
@@ -245,18 +274,6 @@ interface DividendSuggestionsProps {
 const STATUS_OPTIONS = [
   { label: "New", value: "new" },
   { label: "Existing", value: "existing" },
-];
-
-// Every cached input to the suggestions pipeline. "Refresh suggestions" must
-// invalidate them all so changes made in Wealthfolio itself (deleted
-// dividends, new buys, …) are picked up, not just fresh provider data.
-const SUGGESTION_QUERY_KEYS = [
-  [QueryKeys.ACCOUNTS],
-  [QueryKeys.HOLDINGS],
-  [QueryKeys.ASSET_DATA],
-  [QueryKeys.ACTIVITIES],
-  [POSITION_ACTIVITIES_QUERY_KEY],
-  [MARKET_DIVIDENDS_QUERY_KEY],
 ];
 
 export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
@@ -299,7 +316,8 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
   const queryClient = useQueryClient();
   // Background refetches keep isLoading false; drive the refresh spinner off
   // the fetch count so clicking refresh gives visible feedback.
-  const isFetching = useIsFetching() > 0;
+  const isFetching =
+    useIsFetching({ predicate: isSuggestionQueryFetching }) > 0;
   const refreshPending = useRef(false);
   const refreshSuggestions = useCallback(() => {
     ctx.api.logger.info("Refreshing dividend suggestions");
@@ -762,8 +780,13 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
     });
   };
 
+  const isEditAmountInvalid =
+    editLocal.amount == null ||
+    !Number.isFinite(editLocal.amount) ||
+    editLocal.amount <= 0;
+
   const handleSaveEdit = () => {
-    if (!editRow) return;
+    if (!editRow || isEditAmountInvalid) return;
     setLocalData((prev) =>
       prev.map((r) => (r.id === editRow.id ? { ...r, ...editLocal } : r)),
     );
@@ -788,19 +811,33 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
     search.length > 0 ||
     !!(dateRange?.from || dateRange?.to);
 
+  const errorSymbolCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const e of errors) {
+      counts.set(e.symbol, (counts.get(e.symbol) ?? 0) + 1);
+    }
+    return counts;
+  }, [errors]);
+  const errorLabels = errors.map((e) => {
+    if ((errorSymbolCounts.get(e.symbol) ?? 0) > 1) {
+      const qualifier = e.exchangeMic ?? e.assetId;
+      if (qualifier) return `${e.symbol} (${qualifier})`;
+    }
+    return e.symbol;
+  });
+
   const errorBanner =
     errors.length > 0 ? (
       <Alert variant="destructive" className="mb-4">
         <AlertDescription>
-          Failed to fetch dividend data for:{" "}
-          {errors.map((e) => e.symbol).join(", ")}.
+          Failed to fetch dividend data for: {errorLabels.join(", ")}.
           <Button
             variant="link"
             size="sm"
             className="ml-2 h-auto p-0 text-inherit underline"
             onClick={() => {
               ctx.api.logger.info(
-                `Retrying dividend fetch for: ${errors.map((e) => e.symbol).join(", ")}`,
+                `Retrying dividend fetch for: ${errorLabels.join(", ")}`,
               );
               queryClient.invalidateQueries({
                 queryKey: [MARKET_DIVIDENDS_QUERY_KEY],
@@ -827,56 +864,45 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
 
   if (localData.length === 0) {
     return (
-      <>
-        {errorBanner}
-        <div className="text-muted-foreground py-12 text-center text-sm">
-          <Icons.Check size={20} className="mx-auto mb-2 opacity-50" />
-          No dividends found.
+      <TooltipProvider>
+        <div className="flex min-h-0 flex-1 flex-col space-y-3">
+          {errorBanner}
+          <div className="flex flex-wrap items-center gap-2">
+            <MatchWindowInput
+              id="match-window-empty"
+              days={windowDays}
+              onCommit={handleWindowChange}
+            />
+            <WithholdingRateInput
+              id="withholding-rate-empty"
+              ratePct={ratePct}
+              onCommit={handleRateChange}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              className="ml-auto h-8 w-8 p-0"
+              onClick={refreshSuggestions}
+              disabled={isLoading}
+              aria-label="Refresh suggestions"
+            >
+              <Icons.RefreshCw
+                size={14}
+                className={isLoading || isFetching ? "animate-spin" : ""}
+              />
+            </Button>
+          </div>
+          <div className="text-muted-foreground py-12 text-center text-sm">
+            <Icons.Check size={20} className="mx-auto mb-2 opacity-50" />
+            No dividends found.
+          </div>
         </div>
-      </>
+      </TooltipProvider>
     );
   }
 
   if (isMobile) {
-    const DATE_PRESETS_MOBILE = [
-      {
-        label: "Last month",
-        from: new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1),
-        to: new Date(new Date().getFullYear(), new Date().getMonth(), 0),
-      },
-      {
-        label: "Last 3 months",
-        from: new Date(
-          new Date().getFullYear(),
-          new Date().getMonth() - 3,
-          new Date().getDate(),
-        ),
-        to: new Date(),
-      },
-      {
-        label: "Last 6 months",
-        from: new Date(
-          new Date().getFullYear(),
-          new Date().getMonth() - 6,
-          new Date().getDate(),
-        ),
-        to: new Date(),
-      },
-      {
-        label: "Last 12 months",
-        from: new Date(
-          new Date().getFullYear(),
-          new Date().getMonth() - 12,
-          new Date().getDate(),
-        ),
-        to: new Date(),
-      },
-      {
-        label: "This year",
-        from: new Date(new Date().getFullYear(), 0, 1),
-        to: new Date(),
-      },
-    ];
+    const mobileDatePresets = buildDatePresets(new Date());
 
     return (
       <TooltipProvider>
@@ -897,6 +923,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
               size="icon"
               className="size-9 shrink-0"
               onClick={() => setFilterSheetOpen(true)}
+              aria-label="Filter dividends"
             >
               <div className="relative">
                 <Icons.ListFilter className="h-4 w-4" />
@@ -911,6 +938,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
               className="size-9 shrink-0"
               onClick={refreshSuggestions}
               disabled={isLoading}
+              aria-label="Refresh suggestions"
             >
               <Icons.RefreshCw
                 size={14}
@@ -962,40 +990,47 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                   <div>
                     <h4 className="mb-3 font-medium">Status</h4>
                     <ul className="space-y-1">
-                      <li
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between rounded-md p-2 text-sm",
-                          localStatusFilter.size === 0
-                            ? "bg-accent"
-                            : "hover:bg-accent/50",
-                        )}
-                        onClick={() => setLocalStatusFilter(new Set())}
-                      >
-                        <span>All</span>
-                        {localStatusFilter.size === 0 && (
-                          <Icons.Check className="h-4 w-4" />
-                        )}
-                      </li>
-                      {STATUS_OPTIONS.map(({ label, value }) => (
-                        <li
-                          key={value}
+                      <li>
+                        <button
+                          type="button"
+                          aria-pressed={localStatusFilter.size === 0}
                           className={cn(
-                            "flex cursor-pointer items-center justify-between rounded-md p-2 text-sm",
-                            localStatusFilter.has(value)
+                            "flex w-full items-center justify-between rounded-md p-2 text-left text-sm",
+                            localStatusFilter.size === 0
                               ? "bg-accent"
                               : "hover:bg-accent/50",
                           )}
-                          onClick={() => {
-                            const next = new Set(localStatusFilter);
-                            if (next.has(value)) next.delete(value);
-                            else next.add(value);
-                            setLocalStatusFilter(next);
-                          }}
+                          onClick={() => setLocalStatusFilter(new Set())}
                         >
-                          <span>{label}</span>
-                          {localStatusFilter.has(value) && (
+                          <span>All</span>
+                          {localStatusFilter.size === 0 && (
                             <Icons.Check className="h-4 w-4" />
                           )}
+                        </button>
+                      </li>
+                      {STATUS_OPTIONS.map(({ label, value }) => (
+                        <li key={value}>
+                          <button
+                            type="button"
+                            aria-pressed={localStatusFilter.has(value)}
+                            className={cn(
+                              "flex w-full items-center justify-between rounded-md p-2 text-left text-sm",
+                              localStatusFilter.has(value)
+                                ? "bg-accent"
+                                : "hover:bg-accent/50",
+                            )}
+                            onClick={() => {
+                              const next = new Set(localStatusFilter);
+                              if (next.has(value)) next.delete(value);
+                              else next.add(value);
+                              setLocalStatusFilter(next);
+                            }}
+                          >
+                            <span>{label}</span>
+                            {localStatusFilter.has(value) && (
+                              <Icons.Check className="h-4 w-4" />
+                            )}
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -1005,40 +1040,47 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                   <div>
                     <h4 className="mb-3 font-medium">Symbol</h4>
                     <ul className="space-y-1">
-                      <li
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between rounded-md p-2 text-sm",
-                          localSymbolFilter.size === 0
-                            ? "bg-accent"
-                            : "hover:bg-accent/50",
-                        )}
-                        onClick={() => setLocalSymbolFilter(new Set())}
-                      >
-                        <span>All Symbols</span>
-                        {localSymbolFilter.size === 0 && (
-                          <Icons.Check className="h-4 w-4" />
-                        )}
-                      </li>
-                      {symbolOptions.map(({ label, value }) => (
-                        <li
-                          key={value}
+                      <li>
+                        <button
+                          type="button"
+                          aria-pressed={localSymbolFilter.size === 0}
                           className={cn(
-                            "flex cursor-pointer items-center justify-between rounded-md p-2 text-sm",
-                            localSymbolFilter.has(value)
+                            "flex w-full items-center justify-between rounded-md p-2 text-left text-sm",
+                            localSymbolFilter.size === 0
                               ? "bg-accent"
                               : "hover:bg-accent/50",
                           )}
-                          onClick={() => {
-                            const next = new Set(localSymbolFilter);
-                            if (next.has(value)) next.delete(value);
-                            else next.add(value);
-                            setLocalSymbolFilter(next);
-                          }}
+                          onClick={() => setLocalSymbolFilter(new Set())}
                         >
-                          <span>{label}</span>
-                          {localSymbolFilter.has(value) && (
+                          <span>All Symbols</span>
+                          {localSymbolFilter.size === 0 && (
                             <Icons.Check className="h-4 w-4" />
                           )}
+                        </button>
+                      </li>
+                      {symbolOptions.map(({ label, value }) => (
+                        <li key={value}>
+                          <button
+                            type="button"
+                            aria-pressed={localSymbolFilter.has(value)}
+                            className={cn(
+                              "flex w-full items-center justify-between rounded-md p-2 text-left text-sm",
+                              localSymbolFilter.has(value)
+                                ? "bg-accent"
+                                : "hover:bg-accent/50",
+                            )}
+                            onClick={() => {
+                              const next = new Set(localSymbolFilter);
+                              if (next.has(value)) next.delete(value);
+                              else next.add(value);
+                              setLocalSymbolFilter(next);
+                            }}
+                          >
+                            <span>{label}</span>
+                            {localSymbolFilter.has(value) && (
+                              <Icons.Check className="h-4 w-4" />
+                            )}
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -1048,40 +1090,47 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                   <div>
                     <h4 className="mb-3 font-medium">Account</h4>
                     <ul className="space-y-1">
-                      <li
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between rounded-md p-2 text-sm",
-                          localAccountFilter.size === 0
-                            ? "bg-accent"
-                            : "hover:bg-accent/50",
-                        )}
-                        onClick={() => setLocalAccountFilter(new Set())}
-                      >
-                        <span>All Accounts</span>
-                        {localAccountFilter.size === 0 && (
-                          <Icons.Check className="h-4 w-4" />
-                        )}
-                      </li>
-                      {accountOptions.map(({ label, value }) => (
-                        <li
-                          key={value}
+                      <li>
+                        <button
+                          type="button"
+                          aria-pressed={localAccountFilter.size === 0}
                           className={cn(
-                            "flex cursor-pointer items-center justify-between rounded-md p-2 text-sm",
-                            localAccountFilter.has(value)
+                            "flex w-full items-center justify-between rounded-md p-2 text-left text-sm",
+                            localAccountFilter.size === 0
                               ? "bg-accent"
                               : "hover:bg-accent/50",
                           )}
-                          onClick={() => {
-                            const next = new Set(localAccountFilter);
-                            if (next.has(value)) next.delete(value);
-                            else next.add(value);
-                            setLocalAccountFilter(next);
-                          }}
+                          onClick={() => setLocalAccountFilter(new Set())}
                         >
-                          <span>{label}</span>
-                          {localAccountFilter.has(value) && (
+                          <span>All Accounts</span>
+                          {localAccountFilter.size === 0 && (
                             <Icons.Check className="h-4 w-4" />
                           )}
+                        </button>
+                      </li>
+                      {accountOptions.map(({ label, value }) => (
+                        <li key={value}>
+                          <button
+                            type="button"
+                            aria-pressed={localAccountFilter.has(value)}
+                            className={cn(
+                              "flex w-full items-center justify-between rounded-md p-2 text-left text-sm",
+                              localAccountFilter.has(value)
+                                ? "bg-accent"
+                                : "hover:bg-accent/50",
+                            )}
+                            onClick={() => {
+                              const next = new Set(localAccountFilter);
+                              if (next.has(value)) next.delete(value);
+                              else next.add(value);
+                              setLocalAccountFilter(next);
+                            }}
+                          >
+                            <span>{label}</span>
+                            {localAccountFilter.has(value) && (
+                              <Icons.Check className="h-4 w-4" />
+                            )}
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -1091,35 +1140,42 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                   <div>
                     <h4 className="mb-3 font-medium">Date</h4>
                     <ul className="space-y-1">
-                      <li
-                        className={cn(
-                          "flex cursor-pointer items-center justify-between rounded-md p-2 text-sm",
-                          !localDateRange?.from
-                            ? "bg-accent"
-                            : "hover:bg-accent/50",
-                        )}
-                        onClick={() => setLocalDateRange(undefined)}
-                      >
-                        <span>All Dates</span>
-                        {!localDateRange?.from && (
-                          <Icons.Check className="h-4 w-4" />
-                        )}
+                      <li>
+                        <button
+                          type="button"
+                          aria-pressed={!localDateRange?.from}
+                          className={cn(
+                            "flex w-full items-center justify-between rounded-md p-2 text-left text-sm",
+                            !localDateRange?.from
+                              ? "bg-accent"
+                              : "hover:bg-accent/50",
+                          )}
+                          onClick={() => setLocalDateRange(undefined)}
+                        >
+                          <span>All Dates</span>
+                          {!localDateRange?.from && (
+                            <Icons.Check className="h-4 w-4" />
+                          )}
+                        </button>
                       </li>
-                      {DATE_PRESETS_MOBILE.map(({ label, from, to }) => {
+                      {mobileDatePresets.map(({ label, from, to }) => {
                         const isActive =
-                          localDateRange?.from?.getTime() === from.getTime() &&
-                          localDateRange?.to?.getTime() === to.getTime();
+                          sameCalendarDay(localDateRange?.from, from) &&
+                          sameCalendarDay(localDateRange?.to, to);
                         return (
-                          <li
-                            key={label}
-                            className={cn(
-                              "flex cursor-pointer items-center justify-between rounded-md p-2 text-sm",
-                              isActive ? "bg-accent" : "hover:bg-accent/50",
-                            )}
-                            onClick={() => setLocalDateRange({ from, to })}
-                          >
-                            <span>{label}</span>
-                            {isActive && <Icons.Check className="h-4 w-4" />}
+                          <li key={label}>
+                            <button
+                              type="button"
+                              aria-pressed={isActive}
+                              className={cn(
+                                "flex w-full items-center justify-between rounded-md p-2 text-left text-sm",
+                                isActive ? "bg-accent" : "hover:bg-accent/50",
+                              )}
+                              onClick={() => setLocalDateRange({ from, to })}
+                            >
+                              <span>{label}</span>
+                              {isActive && <Icons.Check className="h-4 w-4" />}
+                            </button>
                           </li>
                         );
                       })}
@@ -1232,19 +1288,30 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label>Amount ({editLocal.currency})</Label>
+                  <Label htmlFor="edit-amount">
+                    Amount ({editLocal.currency})
+                  </Label>
                   <Input
+                    id="edit-amount"
                     type="number"
+                    min={0}
                     step="0.0001"
                     value={editLocal.amount ?? ""}
                     onChange={(e) =>
                       setEditLocal((prev) => ({
                         ...prev,
                         amount:
-                          e.target.value === "" ? 0 : Number(e.target.value),
+                          e.target.value === ""
+                            ? undefined
+                            : Number(e.target.value),
                       }))
                     }
                   />
+                  {isEditAmountInvalid && (
+                    <p className="text-destructive text-xs">
+                      Enter an amount greater than 0.
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1.5">
                   <Label>Tax ({editLocal.currency})</Label>
@@ -1286,7 +1353,11 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                 </div>
               </div>
               <SheetFooter className="mt-auto">
-                <Button className="w-full" onClick={handleSaveEdit}>
+                <Button
+                  className="w-full"
+                  onClick={handleSaveEdit}
+                  disabled={isEditAmountInvalid}
+                >
                   Save
                 </Button>
               </SheetFooter>
@@ -1329,6 +1400,7 @@ export default function DividendSuggestions({ ctx }: DividendSuggestionsProps) {
                 className="h-8 w-8 p-0"
                 onClick={refreshSuggestions}
                 disabled={isLoading}
+                aria-label="Refresh suggestions"
               >
                 <Icons.RefreshCw
                   size={14}

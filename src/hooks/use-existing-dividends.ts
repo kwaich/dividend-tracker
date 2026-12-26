@@ -1,7 +1,15 @@
-import { useQueries, useQuery } from "@tanstack/react-query";
-import type { ActivityDetails, AddonContext } from "@wealthfolio/addon-sdk";
+import {
+  useQueries,
+  useQuery,
+  type UseQueryResult,
+} from "@tanstack/react-query";
+import type {
+  ActivityDetails,
+  AddonContext,
+  Asset,
+} from "@wealthfolio/addon-sdk";
 import { QueryKeys } from "@wealthfolio/addon-sdk";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 
 export function useExistingDividends(ctx: AddonContext): {
   existingDivs: ActivityDetails[] | undefined;
@@ -22,8 +30,13 @@ export function useExistingDividends(ctx: AddonContext): {
           "",
         );
         allData.push(...res.data);
-        if (res.data.length === 0 || allData.length >= res.meta.totalRowCount)
+        if (
+          res.data.length === 0 ||
+          (res.meta != null && allData.length >= res.meta.totalRowCount)
+        ) {
           break;
+        }
+        if (res.meta == null && res.data.length < pageSize) break;
         page++;
       }
 
@@ -44,7 +57,7 @@ export function useExistingDividends(ctx: AddonContext): {
     return Array.from(ids);
   }, [rawDivs]);
 
-  const profileQueries = useQueries({
+  const { profiles, profilesLoading } = useQueries({
     queries: useMemo(
       () =>
         missingSymbolAssetIds.map((id) => ({
@@ -54,17 +67,22 @@ export function useExistingDividends(ctx: AddonContext): {
         })),
       [missingSymbolAssetIds, ctx.api.assets],
     ),
+    combine: useCallback(
+      (results: UseQueryResult<Asset, Error>[]) => ({
+        profiles: results.map((q) => q.data),
+        profilesLoading:
+          missingSymbolAssetIds.length > 0 && results.some((q) => q.isLoading),
+      }),
+      [missingSymbolAssetIds.length],
+    ),
   });
-
-  const profilesLoading =
-    missingSymbolAssetIds.length > 0 && profileQueries.some((q) => q.isLoading);
 
   const existingDivs = useMemo(() => {
     if (!rawDivs) return undefined;
     if (missingSymbolAssetIds.length === 0) return rawDivs;
     const symbolByAssetId = new Map<string, string>();
     missingSymbolAssetIds.forEach((id, i) => {
-      const asset = profileQueries[i]?.data;
+      const asset = profiles[i];
       const fallback = asset?.displayCode || asset?.instrumentSymbol;
       if (fallback) symbolByAssetId.set(id, fallback);
     });
@@ -73,9 +91,7 @@ export function useExistingDividends(ctx: AddonContext): {
         ? d
         : { ...d, assetSymbol: symbolByAssetId.get(d.assetId)! },
     );
-    // profileQueries identity changes each render; gate on loading state instead
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rawDivs, missingSymbolAssetIds, profilesLoading]);
+  }, [rawDivs, missingSymbolAssetIds, profiles]);
 
   return { existingDivs, isLoading: divsLoading || profilesLoading };
 }

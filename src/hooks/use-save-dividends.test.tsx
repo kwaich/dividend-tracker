@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
-import type { AddonContext } from "@wealthfolio/addon-sdk";
+import { QueryKeys, type AddonContext } from "@wealthfolio/addon-sdk";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MARKET_DIVIDENDS_QUERY_KEY } from "./use-market-dividends";
@@ -107,7 +107,7 @@ describe("useSaveDividends", () => {
     expect(toast.success).toHaveBeenCalledWith("3 dividends added");
     expect(toast.warning).not.toHaveBeenCalled();
     expect(clientInvalidate).toHaveBeenCalledWith({
-      queryKey: ["activities"],
+      queryKey: [QueryKeys.ACTIVITIES],
     });
     expect(clientInvalidate).toHaveBeenCalledWith({
       queryKey: [MARKET_DIVIDENDS_QUERY_KEY],
@@ -350,5 +350,44 @@ describe("useSaveDividends", () => {
     });
 
     expect(result.current.saving).toBe(false);
+  });
+
+  it("falls back to ex-date when payDate is an empty string", async () => {
+    const { ctx, saveMany } = makeCtx();
+    saveMany.mockResolvedValue({ created: [{ id: "ok" }], errors: [] });
+
+    const { result } = renderHook(() => useSaveDividends(ctx), {
+      wrapper: makeWrapper().wrapper,
+    });
+
+    await act(async () => {
+      await result.current.save([makeRow({ date: "2024-03-01", payDate: "" })]);
+    });
+
+    const arg = saveMany.mock.calls[0][0] as SaveManyArg;
+    expect(arg.creates?.[0]).toMatchObject({
+      activityDate: "2024-03-01",
+      comment: null,
+    });
+  });
+
+  it("rejects non-positive and non-finite amounts without saving them", async () => {
+    const { ctx, saveMany, toast } = makeCtx();
+    const { wrapper, invalidateQueries } = makeWrapper();
+
+    const { result } = renderHook(() => useSaveDividends(ctx), { wrapper });
+
+    await act(async () => {
+      await result.current.save([
+        makeRow({ id: "n1", amount: 0 }),
+        makeRow({ id: "n2", amount: -5 }),
+        makeRow({ id: "n3", amount: Number.NaN }),
+      ]);
+    });
+
+    expect(saveMany).not.toHaveBeenCalled();
+    expect(invalidateQueries).not.toHaveBeenCalled();
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning.mock.calls[0][0]).toContain("0 added, 3 failed");
   });
 });

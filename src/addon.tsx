@@ -8,6 +8,7 @@ const enable: AddonEnableFunction = (context) => {
 
   const addedItems: { remove: () => void }[] = [];
   let root: Root | null = null;
+  let mountedContainer: Element | null = null;
 
   try {
     const sidebarItem = context.sidebar.addItem({
@@ -22,7 +23,11 @@ const enable: AddonEnableFunction = (context) => {
     context.router.add({
       path: "/addons/dividend-tracker",
       render: ({ root: routeRoot }) => {
-        root ??= createRoot(routeRoot);
+        if (!root || mountedContainer !== routeRoot) {
+          root?.unmount();
+          root = createRoot(routeRoot);
+          mountedContainer = routeRoot;
+        }
         const queryClient = context.api.query.getClient() as QueryClient;
 
         root.render(
@@ -54,6 +59,7 @@ const enable: AddonEnableFunction = (context) => {
     });
     root?.unmount();
     root = null;
+    mountedContainer = null;
   });
 };
 
