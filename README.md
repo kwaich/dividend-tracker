@@ -59,6 +59,7 @@ The automated test suite covers:
 - addon registration and disable cleanup
 - page rendering
 - data hooks for accounts, holdings, asset profiles, market dividends, existing dividends, position activities, dividend suggestions, saving, and local dividend data
+- suggestions table (desktop grid, filters, edits, save, privacy masking) and mobile filter/edit flows
 - toolbar inputs for the withholding rate and match window
 - core utilities in `src/lib`
 
@@ -68,8 +69,8 @@ For local iteration:
 # Watch mode
 pnpm test:watch
 
-# Coverage report
-pnpm test -- --coverage
+# Coverage report (enforces thresholds in CI)
+pnpm test:coverage
 ```
 
 ## Development
