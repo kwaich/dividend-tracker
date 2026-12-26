@@ -54,8 +54,9 @@ addon.tsx → DividendPage → DividendSuggestions (components/suggestions.tsx)
                     ├── usePositionActivities
                     └── useExistingDividends
                               ↓
-                    lib/quantity-timeline.ts (shares at date)
+                    lib/quantity-timeline.ts (shares before ex-date)
                     lib/is-duplicate.ts (dedup window: ex-date −min(N,3)d to +Nd, default N=3)
+                    lib/payout-currencies.ts (per-row currency select options)
                     types/index.ts (DividendRequest — provider-neutral fetch)
                               ↓
                     Host API via ctx.api.*
@@ -81,6 +82,12 @@ addon.tsx → DividendPage → DividendSuggestions (components/suggestions.tsx)
   match-window change) makes `useLocalDividendData` replace `localData`,
   dropping unsaved row edits and re-selecting all rows. Inputs that feed
   `useDividendSuggestions` should commit on blur/Enter, not per keystroke.
+- **`DataGrid` `select` cells on existing rows**: `@wealthfolio/ui`'s
+  `SelectCell` updates internal state before calling `onDataChange`, so
+  reverting an `existing` row in `useLocalDividendData` leaves the cell
+  displaying the rejected choice. Scope per-row `options` on `existing` rows to
+  their current value (see `lib/payout-currencies.ts` and the `accountId`
+  column).
 - **Dedup matching is many-to-one**: `isDuplicate` doesn't consume matched
   activities, so one recorded dividend can suppress several suggestions within
   the window. Keep the window cap (31 days) in mind for weekly/monthly payers.
